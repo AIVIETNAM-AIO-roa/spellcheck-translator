@@ -3,6 +3,7 @@ from deep_translator import GoogleTranslator
 from src.detector import DetectLanguage
 from src.spellcorrector import SpellCorrection
 
+
 # ------------------- CONFIG -------------------
 st.set_page_config(
     page_title="Spell Checker & Translator",
@@ -16,6 +17,54 @@ st.set_page_config(
 def get_langdict():
     """Cache of language list to avoid recalling API each rerun."""
     return GoogleTranslator().get_supported_languages(as_dict=True)
+
+def run_spellcheck(text):
+    with st.spinner("Checking and correcting..."):
+        detect_lang = DetectLanguage()
+        source_lang = detect_lang.detect_language(text)
+        spellchecker = SpellCorrection()
+        if source_lang not in spellchecker.languages():
+            st.warning(f"Detected language {source_lang} is not supported. Only English is supported")
+            return 
+        else:
+            try:
+                token_list = spellchecker.word_punct_tokenize(text)
+                fixed_tokens = spellchecker.fix_typos(token_list)
+                fixed_text = spellchecker.detokenize(fixed_tokens)
+            except ValueError as e:
+                st.error(f"❌ Error in translating: {e}")
+                return
+    st.success(f"Spelling corrected!")
+    st.code(fixed_text, language=None)
+
+
+def run_translation(lang_dict, target_lang, text):
+    target_language = lang_dict[target_lang]
+    detect_lang = DetectLanguage()
+
+    with st.spinner("Detecting language and translating..."):
+        source_language = detect_lang.detect_language(text)
+
+        if source_language == target_language:
+            st.warning("⚠️ The text is already in the target language, no need to translate.")
+            return
+
+        try:
+            translated_text = GoogleTranslator(
+                source_language, target_language
+            ).translate(text)
+        except ValueError as e:
+            st.error(f"❌ Error in translating: {e}")
+            return
+
+    st.success(f"Translated from **{detect_lang(source_language)}** into **{detect_lang(target_language)}**")
+    st.code(translated_text, language=None)
+    st.session_state.history.append({
+        "src": source_language,
+        "tgt": target_language,
+        "source_text": text,
+        "translated_text": translated_text,
+    })
 
 
 def _initialize():
@@ -69,23 +118,7 @@ def _spell_tab():
         elif char_count<3:
             st.info("✍️ The corpus must have 3 chars at leastast")
         elif submitted1:
-            with st.spinner("Checking and correcting..."):
-                detect_lang = DetectLanguage()
-                source_lang = detect_lang.detect_language(text)
-                spellchecker = SpellCorrection()
-                if source_lang not in spellchecker.languages():
-                    st.warning(f"Detected language {source_lang} is not supported. Only English is supported")
-                    return 
-                else:
-                    try:
-                        token_list = spellchecker.word_punct_tokenize(text)
-                        fixed_tokens = spellchecker.fix_typos(token_list)
-                        fixed_text = spellchecker.detokenize(fixed_tokens)
-                    except ValueError as e:
-                        st.error(f"❌ Error in translating: {e}")
-                        return
-            st.success(f"Đã sửa chính tả với nội dung từ ngôn ngữ **{source_lang}")
-            st.code(fixed_text, language=None)
+            run_spellcheck(text)
 
 
 def _translate_tab():
@@ -101,7 +134,7 @@ def _translate_tab():
 
         col1, col2 = st.columns([3, 1], vertical_alignment="bottom")
         with col1:
-            target_language_name = st.selectbox(
+            target_lang = st.selectbox(
                 "Target language",
                 lang_names,
                 index=lang_names.index("vietnamese") if "vietnamese" in lang_names else 0,
@@ -120,32 +153,7 @@ def _translate_tab():
         elif char_count<3:
             st.info("✍️ The corpus must have 3 chars at least")
         elif submitted:
-            target_language = lang_dict[target_language_name]
-            detect_lang = DetectLanguage()
-
-            with st.spinner("Detecting language and translating..."):
-                source_language = detect_lang.detect_language(text)
-
-                if source_language == target_language:
-                    st.warning("⚠️ The text is already in the target language, no need to translate.")
-                    return
-
-                try:
-                    translated_text = GoogleTranslator(
-                        source_language, target_language
-                    ).translate(text)
-                except ValueError as e:
-                    st.error(f"❌ Error in translating: {e}")
-                    return
-
-            st.success(f"Đã dịch từ **{source_language}** sang **{target_language_name}**")
-            st.code(translated_text, language=None)
-            st.session_state.history.append({
-                "src": source_language,
-                "tgt": target_language_name,
-                "source_text": text,
-                "translated_text": translated_text,
-            })
+            run_translation(lang_dict, target_lang, text)
 
 
 def _homepage():

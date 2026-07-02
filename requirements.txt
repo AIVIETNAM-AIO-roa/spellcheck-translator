@@ -7,3 +7,6 @@ deep_translator
 pyspellchecker
 
 nltk
+
+langcodes
+language_data
