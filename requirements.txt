@@ -1,0 +1,5 @@
+streamlit
+
+langdetect
+
+deep_translator
