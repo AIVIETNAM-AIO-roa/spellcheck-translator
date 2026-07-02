@@ -1,6 +1,7 @@
 import streamlit as st
 from deep_translator import GoogleTranslator
-from src.translator import Translator
+from src.detector import DetectLanguage
+from src.spellcorrector import SpellCorrection
 
 # ------------------- CONFIG -------------------
 st.set_page_config(
@@ -36,9 +37,9 @@ def _render_sidebar():
         )
         st.divider()
 
-        st.subheader("📜 History")
+        st.subheader("📜 Translation history")
         if st.session_state.history:
-            for item in reversed(st.session_state.history[-5:]):
+            for item in reversed(st.session_state.history):
                 with st.expander(f"{item['src']} → {item['tgt']}"):
                     st.caption("Original text")
                     st.write(item["source_text"])
@@ -49,6 +50,42 @@ def _render_sidebar():
                 st.rerun()
         else:
             st.caption("There are no translations in this session yet.")
+
+def _spell_tab():
+    with st.form("spell_checker_form"):
+        text = st.text_area(
+            "Enter the text to be checked",
+            height = 140,
+            placeholder = "Type or paste text here...",
+        )
+        submitted1 = st.form_submit_button("🔄 Check and correct", use_container_width=True)
+    char_count = len(text) if text else 0
+    st.caption(f"{char_count} chars")
+
+    result_box = st.container(height = 300, border=True)
+    with result_box:
+        if not text:
+            st.info("✍️ Please enter the corpus to use this tab.")
+        elif char_count<3:
+            st.info("✍️ The corpus must have 3 chars at leastast")
+        elif submitted1:
+            with st.spinner("Checking and correcting..."):
+                detect_lang = DetectLanguage()
+                source_lang = detect_lang.detect_language(text)
+                spellchecker = SpellCorrection()
+                if source_lang not in spellchecker.languages():
+                    st.warning(f"Detected language {source_lang} is not supported. Only English is supported")
+                    return 
+                else:
+                    try:
+                        token_list = spellchecker.word_punct_tokenize(text)
+                        fixed_tokens = spellchecker.fix_typos(token_list)
+                        fixed_text = spellchecker.detokenize(fixed_tokens)
+                    except ValueError as e:
+                        st.error(f"❌ Error in translating: {e}")
+                        return
+            st.success(f"Đã sửa chính tả với nội dung từ ngôn ngữ **{source_lang}")
+            st.code(fixed_text, language=None)
 
 
 def _translate_tab():
@@ -80,12 +117,14 @@ def _translate_tab():
         if not text:
             st.info("✍️ Please enter the corpus and choose the target language.")
             return
+        elif char_count<3:
+            st.info("✍️ The corpus must have 3 chars at least")
         elif submitted:
             target_language = lang_dict[target_language_name]
-            translator = Translator()
+            detect_lang = DetectLanguage()
 
             with st.spinner("Detecting language and translating..."):
-                source_language = translator.detect_language(text)
+                source_language = detect_lang.detect_language(text)
 
                 if source_language == target_language:
                     st.warning("⚠️ The text is already in the target language, no need to translate.")
@@ -116,7 +155,7 @@ def _homepage():
     tab_spell, tab_translate = st.tabs(["📝 Spell Checker", "🔄 Translation"])
 
     with tab_spell:
-        st.info("🚧 Tính năng đang được cập nhật, vui lòng quay lại sau.")
+        _spell_tab()
 
     with tab_translate:
         _translate_tab()

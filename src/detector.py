@@ -2,7 +2,7 @@
 from langdetect import detect
 from deep_translator import GoogleTranslator
 
-class Translator():
+class DetectLanguage():
 
     def detect_language(self, sentence):
         return detect(sentence)

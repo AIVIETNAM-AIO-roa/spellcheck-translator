@@ -3,3 +3,7 @@ streamlit
 langdetect
 
 deep_translator
+
+pyspellchecker
+
+nltk
